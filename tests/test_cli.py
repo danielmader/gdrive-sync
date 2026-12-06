@@ -71,7 +71,8 @@ def test_doctor_names_the_config_file_and_the_settings(env, tmp_path, capsys):
     assert f"remote {tmp_path / 'remote'}" in out
 
 
-def test_doctor_says_when_defaults_are_used(env, tmp_path, capsys, monkeypatch):
+@pytest.mark.usefixtures("env")
+def test_doctor_says_when_defaults_are_used(tmp_path, capsys, monkeypatch):
     fake_rclone(tmp_path, exit_code=0)
     monkeypatch.setenv("PATH", str(tmp_path))  # the default "rclone" is the fake
     missing = tmp_path / "missing.toml"

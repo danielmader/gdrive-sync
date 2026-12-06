@@ -21,3 +21,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 120
+
+[tool.ty.environment]
+# Editors may hand ty another interpreter; the tests need the project's environment (pytest).
+python = ".venv"
