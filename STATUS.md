@@ -16,6 +16,10 @@ As of 2026-12-06.
   - A new symlinked folder with two subfolder excludes: the preview lists the same files as `find` with the same
     exclusions.
 
+- Published at https://github.com/danielmader/gdrive-sync (2026-12-06).
+- No `--add-only` (drive's `-no-clobber`): `--copy` is enough, updating changed files is wanted (owner,
+  2026-12-06).
+
 ## Open
 
 - The owner runs the first real pushes and tries the tool out; then drive is no longer used.
