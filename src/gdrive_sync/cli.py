@@ -296,7 +296,10 @@ def bisync_folder(config: Config, opts: argparse.Namespace, path: Path) -> int:
         raise GdsError(f"{target.local} is not a folder")
     for other in BisyncState.enabled(config.state_root):
         if other != target.rel and (other.is_relative_to(target.rel) or target.rel.is_relative_to(other)):
-            raise GdsError(f"{config.local_root / other} already uses bisync; nested folders are not supported")
+            raise GdsError(
+                f"{config.local_root / other} already uses bisync; nested folders are not supported"
+                " (stop one with --forget)"
+            )
     remote = remote_path(config.remote, target.rel)
     print(f"bisync: {target.local} <-> {remote}")
     reason = "you asked for it (--resync)" if opts.resync else state.resync_reason(target.local, remote)

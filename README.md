@@ -87,7 +87,7 @@ Each run shows what it would do, per direction, and asks before it starts. Rules
 - Deletions on Drive go to the Drive trash; local files that bisync overwrites or deletes go to the backup folder.
 - `max_delete` applies to the sum of both directions. rclone also stops when every file changed or more than half
   of the files would be deleted; files excluded by a new rule count for rclone here. `--force` lifts these limits.
-  In the root without a folder, `--force` and `--resync` are refused.
+  `gds bisync` without a folder in `~/GDrive` refuses `--force` and `--resync`; give the folder instead.
 - Nested bisync folders (`Notes` and `Notes/sub`) are refused.
 - The state per folder (rclone's listings, the two folder paths) is in `~/.local/state/gdrive-sync/bisync/`.
 
