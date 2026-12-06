@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+from gdrive_sync.bisync import BisyncPlan, BisyncState, bisync_args, parse_bisync_log
 from gdrive_sync.config import CONFIG_PATH, Config, ConfigError, load_config
 from gdrive_sync.ignorefiles import (
     IGNORE_FILE,
@@ -23,7 +24,7 @@ from gdrive_sync.ignorefiles import (
 )
 from gdrive_sync.paths import GdsPathError, Target, remote_path, resolve_target
 from gdrive_sync.rclone import Changes, Transfer, check_args, parse_combined, report_flags, run, transfer_args
-from gdrive_sync.report import describe, labels_for
+from gdrive_sync.report import describe, describe_bisync, labels_for
 
 LIST_LIMIT = 40
 
@@ -46,11 +47,18 @@ def workdir() -> Generator[Path]:
         yield Path(tmp)
 
 
+def filter_for(config: Config, target: Target) -> str:
+    return filter_text(rules_for_target(find_ignore_files(config.local_root, target.rel), target.rel))
+
+
 def write_filter(config: Config, target: Target, folder: Path) -> Path:
-    rules = rules_for_target(find_ignore_files(config.local_root, target.rel), target.rel)
     path = folder / "filter.txt"
-    path.write_text(filter_text(rules), encoding="utf-8")
+    path.write_text(filter_for(config, target), encoding="utf-8")
     return path
+
+
+def new_backup_dir(config: Config) -> Path:
+    return config.backup_root / datetime.now().strftime("%Y-%m-%dT%H%M%S")
 
 
 def run_report(config: Config, args: list[str], report: Path, ok_codes: tuple[int, ...] = (0,)) -> Changes:
@@ -86,7 +94,7 @@ def cmd_transfer(config: Config, opts: argparse.Namespace) -> int:
         )
     backup_dir = None
     if direction == "pull":
-        backup_dir = config.backup_root / datetime.now().strftime("%Y-%m-%dT%H%M%S")
+        backup_dir = new_backup_dir(config)
     remote = remote_path(config.remote, target.rel)
     arrow = "->" if direction == "push" else "<-"
     print(f"{direction} ({mode}): {target.local} {arrow} {remote}")
@@ -244,6 +252,110 @@ def cmd_doctor(config: Config, opts: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def cmd_bisync(config: Config, opts: argparse.Namespace) -> int:
+    if opts.list:
+        for rel in BisyncState.enabled(config.state_root):
+            print(config.local_root / rel)
+        return 0
+    cwd = logical_cwd()
+    if opts.path is None and not opts.forget and Path(os.path.normpath(cwd)) == config.local_root:
+        return bisync_all(config, opts)
+    return bisync_folder(config, opts, cwd / opts.path if opts.path else cwd)
+
+
+def bisync_all(config: Config, opts: argparse.Namespace) -> int:
+    """Every folder that uses bisync; an error in one folder does not stop the others."""
+    if opts.force or opts.resync:
+        raise GdsError("--force and --resync need a folder; they are not for all folders at once")
+    folders = BisyncState.enabled(config.state_root)
+    if not folders:
+        raise GdsError("no folder uses bisync yet; start with 'gds bisync <folder>'")
+    code = 0
+    for rel in folders:
+        try:
+            code = max(code, bisync_folder(config, opts, config.local_root / rel))
+        except (GdsError, GdsPathError, IgnoreFileError) as error:
+            print(f"gds: {error}", file=sys.stderr)
+            code = 2
+        print()
+    return code
+
+
+def bisync_folder(config: Config, opts: argparse.Namespace, path: Path) -> int:
+    target = resolve_target(config.local_root, path.parent, path.name) if path.name else None
+    if target is None or not target.rel.parts:
+        raise GdsError("bisync works on chosen folders, not on the whole root")
+    state = BisyncState(config.state_root, target.rel)
+    if opts.forget:
+        if not state.forget():
+            print(f"{target.local} does not use bisync; nothing to forget.")
+            return 1
+        print(f"{target.local}: bisync state removed; the files stay as they are.")
+        return 0
+    if not target.local.is_dir():
+        raise GdsError(f"{target.local} is not a folder")
+    for other in BisyncState.enabled(config.state_root):
+        if other != target.rel and (other.is_relative_to(target.rel) or target.rel.is_relative_to(other)):
+            raise GdsError(f"{config.local_root / other} already uses bisync; nested folders are not supported")
+    remote = remote_path(config.remote, target.rel)
+    print(f"bisync: {target.local} <-> {remote}")
+    reason = "you asked for it (--resync)" if opts.resync else state.resync_reason(target.local, remote)
+    if reason:
+        print(
+            f"Resync, {reason}: this run copies both ways and deletes nothing.\n"
+            "Where a file differs on the two sides, the newer one wins."
+        )
+    if run(config.rclone, ["lsf", "--max-depth", "1", remote], capture=True).returncode == 3:
+        # rclone exit code 3: directory not found. bisync needs both folders.
+        if not (opts.yes or confirm(f"{remote} does not exist. Create the empty folder?")):
+            print("Stopped, nothing changed.")
+            return 1
+        if run(config.rclone, ["mkdir", remote]).returncode != 0:
+            raise GdsError(f"cannot create {remote}")
+    # Backups of each folder in their own subfolder: rclone stores them relative to the folder.
+    backup_dir = new_backup_dir(config) / target.rel
+    state.prepare(target.local, remote)
+    with workdir() as tmp:
+        filters = write_filter(config, target, tmp)
+
+        def args(extra: list[str]) -> list[str]:
+            resync = reason is not None
+            return bisync_args(target.local, remote, filters, state.workdir, backup_dir, resync, extra, opts.force)
+
+        dry = run(config.rclone, args(["--dry-run", "--color", "NEVER", "--use-json-log"]), capture=True)
+        plan = parse_bisync_log(dry.stderr)
+        if dry.returncode != 0:
+            raise bisync_failure(plan, dry.stderr, dry.returncode)
+        if plan.empty and reason is None:
+            print("Nothing to do.")
+            return 0
+        print("\n".join(describe_bisync(plan, LIST_LIMIT)) or "No files to copy.")
+        if config.max_delete is not None and plan.deletions > config.max_delete and not opts.force:
+            raise GdsError(
+                f"{plan.deletions} files would be deleted, the limit is {config.max_delete} "
+                "(max_delete in the config). Check the list, then use --force."
+            )
+        if not (opts.yes or confirm("Go on?")):
+            print("Stopped, nothing changed.")
+            return 1
+        code = run(config.rclone, args(["-q"])).returncode
+    if code == 0:
+        state.save(target.local, remote)
+        print("Done.")
+    if backup_dir.exists():
+        print(f"Overwritten or deleted local files are in {backup_dir}")
+    return code
+
+
+def bisync_failure(plan: BisyncPlan, stderr: str, code: int) -> GdsError:
+    print("\n".join(plan.errors) or stderr, file=sys.stderr)
+    if any("all files were changed" in e or "too many deletes" in e for e in plan.errors):
+        return GdsError("rclone stopped for safety (see above); check the folder, then use --force")
+    if plan.must_resync:
+        return GdsError("rclone asks for a resync; run 'gds bisync --resync' for this folder")
+    return GdsError(f"rclone failed (exit code {code})")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="gds", description=__doc__)
     parser.add_argument("--config", type=Path, default=None, help=f"config file (default {CONFIG_PATH})")
@@ -267,6 +379,15 @@ def build_parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("ignored", help="show the rules and the excluded local files")
     sub.add_argument("path", nargs="?")
     sub.set_defaults(func=cmd_ignored)
+    text = "two-way sync of a chosen folder; without a folder, in the root: all folders that use bisync"
+    sub = commands.add_parser("bisync", help=text, description=text)
+    sub.add_argument("path", nargs="?", help="folder (default: the current folder)")
+    sub.add_argument("-y", "--yes", action="store_true", help="do not ask before the sync")
+    sub.add_argument("--force", action="store_true", help="no limit on deletions")
+    sub.add_argument("--resync", action="store_true", help="copy both ways without deleting, then start anew")
+    sub.add_argument("--list", action="store_true", help="list the folders that use bisync")
+    sub.add_argument("--forget", action="store_true", help="stop using bisync for the folder")
+    sub.set_defaults(func=cmd_bisync)
     sub = commands.add_parser("doctor", help="check rclone and the Drive remote")
     sub.set_defaults(func=cmd_doctor)
     return parser

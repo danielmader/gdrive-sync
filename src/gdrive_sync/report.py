@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from gdrive_sync.bisync import BisyncPlan
 from gdrive_sync.rclone import Changes, Mode
 
 type Action = Literal["push", "pull", "diff"]
@@ -30,13 +31,37 @@ def labels_for(action: Action, mode: Mode = "sync") -> Labels:
 
 
 def describe(changes: Changes, labels: Labels, limit: int) -> list[str]:
+    return _groups(
+        [
+            (labels.new, changes.new),
+            (labels.changed, changes.changed),
+            (labels.only_on_target, changes.only_on_target),
+            (labels.errors, changes.errors),
+        ],
+        limit,
+    )
+
+
+def describe_bisync(plan: BisyncPlan, limit: int) -> list[str]:
+    return _groups(
+        [
+            ("copy to Drive", plan.resync_to_drive),
+            ("copy to local", plan.resync_to_local),
+            ("local -> Drive, new", plan.local_new),
+            ("local -> Drive, changed", plan.local_changed),
+            ("deleted locally -> delete on Drive (goes to the Drive trash)", plan.local_deleted),
+            ("Drive -> local, new", plan.drive_new),
+            ("Drive -> local, changed", plan.drive_changed),
+            ("deleted on Drive -> delete locally (moved to the backup folder)", plan.drive_deleted),
+            ("changed on both sides -> keep both as .conflict1 (local) and .conflict2 (Drive)", plan.conflicts),
+            ("excluded now (or deleted on both sides), nothing changes", plan.excluded_now),
+        ],
+        limit,
+    )
+
+
+def _groups(groups: list[tuple[str, list[str]]], limit: int) -> list[str]:
     lines: list[str] = []
-    groups = [
-        (labels.new, changes.new),
-        (labels.changed, changes.changed),
-        (labels.only_on_target, changes.only_on_target),
-        (labels.errors, changes.errors),
-    ]
     for label, paths in groups:
         if not paths:
             continue

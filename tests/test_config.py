@@ -12,6 +12,7 @@ def test_missing_file_gives_defaults(tmp_path: Path):
         remote="gdrive:",
         max_delete=50,
         backup_root=Path("/h/.local/share/gdrive-sync/backup"),
+        state_root=Path("/h/.local/state/gdrive-sync"),
         rclone="rclone",
     )
 

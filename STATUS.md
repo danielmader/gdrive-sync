@@ -20,11 +20,16 @@ As of 2026-12-06.
 - No `--add-only` (drive's `-no-clobber`): `--copy` is enough, updating changed files is wanted (owner,
   2026-12-06).
 
+- `gds bisync` for chosen folders (owner's wish, 2026-12-06): preview per direction and a question before each
+  run; tested with the real rclone against a local folder, not yet against the real Drive.
+
 ## Open
 
+- First `gds bisync` on a real folder.
 - The owner runs the first real pushes and tries the tool out; then drive is no longer used.
 
 ## Later, optional
 
-- `gds bisync` plus a systemd user timer for chosen folders.
+- A systemd user timer for `gds bisync` (needs a way to run without the question, e.g. only when nothing is
+  deleted).
 - Dolphin service menu "exclude from GDrive" that calls `gds ignore`.

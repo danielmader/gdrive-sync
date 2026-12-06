@@ -21,6 +21,8 @@ class Config:
     """Stop when a transfer would delete more files; a negative value in the file means no limit."""
     backup_root: Path
     """Local files that a pull overwrites or deletes are moved below this folder."""
+    state_root: Path
+    """bisync keeps rclone's listings and the last filter rules of each folder below this folder."""
     rclone: str
 
 
@@ -30,6 +32,7 @@ def load_config(path: Path, home: Path) -> Config:
         "remote": "gdrive:",
         "max_delete": 50,
         "backup_root": "~/.local/share/gdrive-sync/backup",
+        "state_root": "~/.local/state/gdrive-sync",
         "rclone": "rclone",
     }
     if path.is_file():
@@ -47,6 +50,7 @@ def load_config(path: Path, home: Path) -> Config:
         remote=str(values["remote"]),
         max_delete=max_delete if max_delete >= 0 else None,
         backup_root=_expand(values["backup_root"], home),
+        state_root=_expand(values["state_root"], home),
         rclone=str(values["rclone"]),
     )
 

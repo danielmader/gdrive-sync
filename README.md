@@ -63,6 +63,37 @@ Safety:
 - Hidden files and folders (name starts with `.`) are never synced; a `!` line cannot change that.
 - Google Docs, Sheets and Slides are skipped in both directions. They stay on Drive; edit them in the browser.
 
+## Two-way sync of chosen folders: `gds bisync`
+
+For a folder that you change in more than one place (this computer, the phone, the browser), use
+[`rclone bisync`](https://rclone.org/bisync/) through `gds`:
+
+```bash
+gds bisync Notes    # first run: copies both ways, deletes nothing; the folder now uses bisync
+gds bisync Notes    # later runs: new, changed and deleted files go both ways
+cd ~/GDrive && gds bisync  # all folders that use bisync, one after the other
+gds bisync --list          # which folders use bisync
+gds bisync Notes --forget   # stop using bisync for the folder; the files stay
+```
+
+Each run shows what it would do, per direction, and asks before it starts. Rules:
+
+- Only the folders you started with `gds bisync <folder>` take part; the whole `~/GDrive` never does.
+- A file changed on both sides is kept twice, as `name.conflict1` (local) and `name.conflict2` (Drive).
+- The first run is a "resync": it copies both ways and deletes nothing; where a file differs on the two sides, the
+  newer one wins. The same happens after a failed run, after a change of `local_root` or `remote`, and with
+  `--resync`. Files deleted on one side since the last run come back then.
+- A new `.gdsignore` rule deletes nothing: the preview lists the files as "excluded now (or deleted on both sides), nothing changes".
+- Deletions on Drive go to the Drive trash; local files that bisync overwrites or deletes go to the backup folder.
+- `max_delete` applies to the sum of both directions. rclone also stops when every file changed or more than half
+  of the files would be deleted; files excluded by a new rule count for rclone here. `--force` lifts these limits.
+  In the root without a folder, `--force` and `--resync` are refused.
+- Nested bisync folders (`Notes` and `Notes/sub`) are refused.
+- The state per folder (rclone's listings, the two folder paths) is in `~/.local/state/gdrive-sync/bisync/`.
+
+The [rclone bisync docs](https://rclone.org/bisync/) call bisync "an advanced command" and say that files which
+change during a run may be lost. Do not edit files of the folder while `gds bisync` runs.
+
 ## Exclude files: `.gdsignore`
 
 Put a `.gdsignore` into any folder below `~/GDrive`, also into a folder that a symlink points to. Its rules apply
@@ -97,6 +128,7 @@ local_root = "~/GDrive"
 remote = "gdrive:"          # or "gdrive:some/folder"
 max_delete = 50             # -1: no limit
 backup_root = "~/.local/share/gdrive-sync/backup"
+state_root = "~/.local/state/gdrive-sync"
 rclone = "rclone"
 ```
 

@@ -26,13 +26,13 @@ class Transfer:
 # --drive-skip-gdocs: Google Docs exist only online. A push would delete them, a pull
 # would bring back exported copies that the next push uploads as new files.
 # --drive-use-trash: deletions on Drive go to the trash, whatever the remote's config says.
-_COMMON = ["-L", "--drive-skip-gdocs", "--drive-use-trash"]
+COMMON_FLAGS = ["-L", "--drive-skip-gdocs", "--drive-use-trash"]
 
 
 def transfer_args(t: Transfer, extra: list[str] | None = None) -> list[str]:
     """rclone arguments for `t`; `extra` flags go before source and target."""
     source, target = (str(t.local), t.remote) if t.direction == "push" else (t.remote, str(t.local))
-    args = [t.mode, *_COMMON, "--filter-from", str(t.filter_file)]
+    args = [t.mode, *COMMON_FLAGS, "--filter-from", str(t.filter_file)]
     if t.max_delete is not None:
         args += ["--max-delete", str(t.max_delete)]
     if t.backup_dir is not None:
@@ -44,7 +44,7 @@ def check_args(local: Path, remote: str, filter_file: Path, report: Path) -> lis
     """rclone arguments to compare `local` with `remote` without changing anything."""
     return [
         "check",
-        *_COMMON,
+        *COMMON_FLAGS,
         "--filter-from",
         str(filter_file),
         *report_flags(report, dry_run=False),
