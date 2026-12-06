@@ -1,0 +1,23 @@
+[project]
+name = "gdrive-sync"
+version = "0.1.0"
+description = "Push and pull folders of ~/GDrive with Google Drive through rclone, with per-folder ignore files"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = []
+
+[project.scripts]
+gds = "gdrive_sync.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120

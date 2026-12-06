@@ -1,0 +1,26 @@
+# Status
+
+As of 2026-12-06.
+
+## Done
+
+- Tool analysis (README, "Why rclone"). Decision: rclone plus the wrapper `gds`, one-way push/pull.
+- `gds push|pull|diff|ignore|unignore|ignored|doctor` with tests; the tests in `tests/test_with_rclone.py` run
+  the real rclone 1.76.0 against a local folder.
+- Setup wizard `scripts/setup-drive-remote.sh`, used successfully once: own client ID, published app, remote
+  `gdrive:`, `gds doctor` passes.
+- First runs against the real Drive, previews only:
+  - A folder that drive had pushed: new local files, one changed file, and 10 files whose names differ between
+    the tools (local `%2F`, on Drive `/`, shown by rclone as `／`). A push uploads the local names and moves
+    the old ones to the Drive trash.
+  - A new symlinked folder with two subfolder excludes: the preview lists the same files as `find` with the same
+    exclusions.
+
+## Open
+
+- The owner runs the first real pushes and tries the tool out; then drive is no longer used.
+
+## Later, optional
+
+- `gds bisync` plus a systemd user timer for chosen folders.
+- Dolphin service menu "exclude from GDrive" that calls `gds ignore`.
