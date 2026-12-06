@@ -25,7 +25,7 @@ As of 2026-12-06.
 
 ## Open
 
-- First `gds bisync` on a real folder.
+- Manual tests against the real Drive, including the first `gds bisync`: [docs/manual-testing.md](docs/manual-testing.md).
 - The owner runs the first real pushes and tries the tool out; then drive is no longer used.
 
 ## Later, optional
