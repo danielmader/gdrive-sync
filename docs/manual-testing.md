@@ -16,7 +16,7 @@ Use a scratch folder first, then real folders. Tick a box when the result matche
 
 ## 3. Push and pull in a scratch folder
 
-Create `~/GDrive/TEMP/gds-test/` with two small text files `a.txt` and `b.txt`.
+Create the folder `~/GDrive/TEMP/gds-test/` yourself, with two small text files `a.txt` and `b.txt`.
 
 - [ ] `gds push` in the folder: the preview lists both files as new; answer `n`, nothing changes on Drive.
 - [ ] `gds push` again, answer `y`: both files are on Drive.
@@ -42,7 +42,7 @@ Create `~/GDrive/TEMP/gds-test/` with two small text files `a.txt` and `b.txt`.
 
 ## 6. `gds bisync` in a scratch folder
 
-Use a new folder `~/GDrive/TEMP/gds-bisync/` with two files.
+Create the folder `~/GDrive/TEMP/gds-bisync/` yourself, with two small text files.
 
 - [ ] `gds bisync TEMP/gds-bisync`: it says "Resync, first run for this folder"; after `y` both files are on Drive.
 - [ ] `gds bisync --list` shows the folder.

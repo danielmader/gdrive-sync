@@ -16,17 +16,18 @@ As of 2026-12-06.
   - A new symlinked folder with two subfolder excludes: the preview lists the same files as `find` with the same
     exclusions.
 
+- The first real pushes of both test folders worked, and the owner went through
+  [docs/manual-testing.md](docs/manual-testing.md) with no problems found (owner, 2026-12-07).
 - Published at https://github.com/danielmader/gdrive-sync (2026-12-06).
 - No `--add-only` (drive's `-no-clobber`): `--copy` is enough, updating changed files is wanted (owner,
   2026-12-06).
 
 - `gds bisync` for chosen folders (owner's wish, 2026-12-06): preview per direction and a question before each
-  run; tested with the real rclone against a local folder, not yet against the real Drive.
+  run; tested with the real rclone against a local folder and by hand against the real Drive.
 
 ## Open
 
-- Manual tests against the real Drive, including the first `gds bisync`: [docs/manual-testing.md](docs/manual-testing.md).
-- The owner runs the first real pushes and tries the tool out; then drive is no longer used.
+- Stop using drive; keep `~/GDrive/.gd` for some weeks before removing it.
 
 ## Later, optional
 
